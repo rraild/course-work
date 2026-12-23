@@ -10,70 +10,21 @@ struct SessionResult {
     int attempts;
 };
 
-// Для проверки берём попытки из строки, для эксперимента — из генератора.
-SessionResult runSession(int limit, double probability, mt19937& generator,
-                         const string& sequence = "") {
-    bernoulli_distribution draw(probability);
-    for (int attempt = 1; attempt <= limit; ++attempt) {
-        bool correct;
-        if (sequence.empty()) {
-            correct = draw(generator);
-        } else {
-            correct = sequence.at(attempt - 1) == '+';
-        }
-        if (correct) {
-            return {true, attempt};
-        }
-    }
-    return {false, limit};
-}
-
 struct TestCase {
     string sequence;
     int limit;
     SessionResult expected;
 };
 
-bool checkCounter(mt19937& generator) {
-    // '+' обозначает правильный ввод, '-' обозначает ошибку.
-    const TestCase tests[] = {
-        {"+--",         3,  {true, 1}},
-        {"-+-",         3,  {true, 2}},
-        {"--+",         3,  {true, 3}},
-        {"-----+",      5,  {false, 5}},
-        {"----------+", 10, {false, 10}},
-    };
-
-    bool allPassed = true;
-    for (const TestCase& test : tests) {
-        SessionResult result = runSession(test.limit, 0, generator, test.sequence);
-        bool passed = result.success == test.expected.success
-                   && result.attempts == test.expected.attempts;
-        cerr << test.sequence << " | лимит " << test.limit << " | "
-             << (result.success ? "успех" : "блокировка")
-             << " | попыток: " << result.attempts
-             << " | " << (passed ? "ОК" : "ОШИБКА") << '\n';
-        allPassed = allPassed && passed;
-    }
-    return allPassed;
-}
-
 struct Statistics {
     int successes = 0;
     int totalAttempts = 0;
 };
 
-Statistics simulate(int sessions, int limit, double probability, mt19937& generator) {
-    Statistics stats;
-    for (int session = 0; session < sessions; ++session) {
-        SessionResult result = runSession(limit, probability, generator);
-        if (result.success) {
-            ++stats.successes;
-        }
-        stats.totalAttempts += result.attempts;
-    }
-    return stats;
-}
+SessionResult runSession(int limit, double probability, mt19937& generator,
+                         const string& sequence = "");
+bool checkCounter(mt19937& generator);
+Statistics simulate(int sessions, int limit, double probability, mt19937& generator);
 
 int main() {
     mt19937 generator(42);
@@ -100,4 +51,58 @@ int main() {
             }
         }
     }
+}
+
+// Для проверки берём попытки из строки, для эксперимента — из генератора.
+SessionResult runSession(int limit, double probability, mt19937& generator,
+                         const string& sequence) {
+    bernoulli_distribution draw(probability);
+    for (int attempt = 1; attempt <= limit; ++attempt) {
+        bool correct;
+        if (sequence.empty()) {
+            correct = draw(generator);
+        } else {
+            correct = sequence.at(attempt - 1) == '+';
+        }
+        if (correct) {
+            return {true, attempt};
+        }
+    }
+    return {false, limit};
+}
+
+bool checkCounter(mt19937& generator) {
+    // '+' обозначает правильный ввод, '-' обозначает ошибку.
+    const TestCase tests[] = {
+        {"+--",         3,  {true, 1}},
+        {"-+-",         3,  {true, 2}},
+        {"--+",         3,  {true, 3}},
+        {"-----+",      5,  {false, 5}},
+        {"----------+", 10, {false, 10}},
+    };
+
+    bool allPassed = true;
+    for (const TestCase& test : tests) {
+        SessionResult result = runSession(test.limit, 0, generator, test.sequence);
+        bool passed = result.success == test.expected.success
+                   && result.attempts == test.expected.attempts;
+        cerr << test.sequence << " | лимит " << test.limit << " | "
+             << (result.success ? "успех" : "блокировка")
+             << " | попыток: " << result.attempts
+             << " | " << (passed ? "ОК" : "ОШИБКА") << '\n';
+        allPassed = allPassed && passed;
+    }
+    return allPassed;
+}
+
+Statistics simulate(int sessions, int limit, double probability, mt19937& generator) {
+    Statistics stats;
+    for (int session = 0; session < sessions; ++session) {
+        SessionResult result = runSession(limit, probability, generator);
+        if (result.success) {
+            ++stats.successes;
+        }
+        stats.totalAttempts += result.attempts;
+    }
+    return stats;
 }
